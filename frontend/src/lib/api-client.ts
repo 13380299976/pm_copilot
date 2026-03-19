@@ -52,6 +52,7 @@ export interface PlanVersion {
   title: string;
   status: 'draft' | 'published' | 'superseded';
   generated_by: string;
+  created_at: string;
 }
 
 export interface GanttTask {
@@ -59,6 +60,7 @@ export interface GanttTask {
   name: string;
   start?: string;
   end?: string;
+  duration_days?: number;
   progress: number;
   dependencies: string[];
 }
@@ -93,5 +95,18 @@ export const ganttApi = {
 
 export const copilotApi = {
   chat: (message: string, sessionId?: string) => apiClient.post('/copilot/chat', { message, session_id: sessionId }),
+  chatV2: (message: string, options: {
+    project_id?: string;
+    context?: string;
+    action_type?: string;
+    project_info?: any;
+    plan_version_id?: string;
+  }) => apiClient.post('/copilot/chat-v2', { message, ...options }),
   generatePlan: (projectBrief: string) => apiClient.post('/copilot/generate-plan', { project_brief: projectBrief }),
+  generateStructuredPlan: (context: string) => apiClient.post('/copilot/generate-structured-plan', { context }),
+  analyzeRisks: (projectId: string, projectDescription?: string) => 
+    apiClient.post('/copilot/analyze-risks', { project_id: projectId, project_description: projectDescription || '' }),
+  estimateResource: (projectId: string, taskScope: string) => 
+    apiClient.post('/copilot/estimate-resource', { project_id: projectId, task_scope: taskScope }),
+  getContextSummary: (projectId: string) => apiClient.get(`/copilot/context-summary/${projectId}`),
 };

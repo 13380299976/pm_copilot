@@ -91,10 +91,15 @@ async def list_projects(
     skip: int = 0,
     limit: int = 20,
     status_filter: Optional[ProjectStatus] = None,
+    include_archived: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
     query = select(ProjectModel).offset(skip).limit(limit)
-
+    
+    # Exclude archived projects by default
+    if not include_archived:
+        query = query.where(ProjectModel.status != ProjectStatus.ARCHIVED)
+    
     if status_filter:
         query = query.where(ProjectModel.status == status_filter)
 
@@ -102,6 +107,8 @@ async def list_projects(
     projects = result.scalars().all()
 
     count_query = select(func.count(ProjectModel.id))
+    if not include_archived:
+        count_query = count_query.where(ProjectModel.status != ProjectStatus.ARCHIVED)
     if status_filter:
         count_query = count_query.where(ProjectModel.status == status_filter)
 

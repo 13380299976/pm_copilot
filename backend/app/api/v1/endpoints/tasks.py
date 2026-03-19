@@ -5,23 +5,23 @@ from uuid import UUID
 from datetime import date
 
 from app.db.session import get_db
-from app.models.project import Task, TaskDependency, TaskStatus
+from app.models.project import Task as TaskModel, TaskDependency, TaskStatus
 from app.schemas.project import (
-    TaskCreate, TaskUpdate, Task, TaskList,
+    TaskCreate, TaskUpdate, Task as TaskSchema, TaskList,
     TaskDependencyCreate, TaskDependency, TaskDependencyList
 )
 
 router = APIRouter(prefix="/plan-versions/{plan_version_id}/tasks", tags=["tasks"])
 
 
-@router.post("", response_model=Task, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=TaskSchema, status_code=status.HTTP_201_CREATED)
 async def create_task(
     plan_version_id: UUID,
     task_in: TaskCreate,
     db: AsyncSession = Depends(get_db)
 ):
     """Create a new task in a plan version."""
-    task = Task(
+    task = TaskModel(
         plan_version_id=plan_version_id,
         name=task_in.name,
         description=task_in.description,
@@ -49,15 +49,15 @@ async def list_tasks(
 ):
     """List all tasks in a plan version."""
     result = await db.execute(
-        select(Task)
-        .where(Task.plan_version_id == plan_version_id)
-        .order_by(Task.sort_order, Task.created_at)
+        select(TaskModel)
+        .where(TaskModel.plan_version_id == plan_version_id)
+        .order_by(TaskModel.sort_order)
     )
     tasks = result.scalars().all()
     return TaskList(items=list(tasks), total=len(tasks))
 
 
-@router.get("/{task_id}", response_model=Task)
+@router.get("/{task_id}", response_model=TaskSchema)
 async def get_task(
     plan_version_id: UUID,
     task_id: UUID,
@@ -65,9 +65,9 @@ async def get_task(
 ):
     """Get a specific task."""
     result = await db.execute(
-        select(Task).where(
-            Task.id == task_id,
-            Task.plan_version_id == plan_version_id
+        select(TaskModel).where(
+            TaskModel.id == task_id,
+            TaskModel.plan_version_id == plan_version_id
         )
     )
     task = result.scalar_one_or_none()
@@ -81,7 +81,7 @@ async def get_task(
     return task
 
 
-@router.patch("/{task_id}", response_model=Task)
+@router.patch("/{task_id}", response_model=TaskSchema)
 async def update_task(
     plan_version_id: UUID,
     task_id: UUID,
@@ -90,9 +90,9 @@ async def update_task(
 ):
     """Update a task."""
     result = await db.execute(
-        select(Task).where(
-            Task.id == task_id,
-            Task.plan_version_id == plan_version_id
+        select(TaskModel).where(
+            TaskModel.id == task_id,
+            TaskModel.plan_version_id == plan_version_id
         )
     )
     task = result.scalar_one_or_none()
@@ -120,9 +120,9 @@ async def delete_task(
 ):
     """Delete a task."""
     result = await db.execute(
-        select(Task).where(
-            Task.id == task_id,
-            Task.plan_version_id == plan_version_id
+        select(TaskModel).where(
+            TaskModel.id == task_id,
+            TaskModel.plan_version_id == plan_version_id
         )
     )
     task = result.scalar_one_or_none()

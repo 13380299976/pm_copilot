@@ -20,11 +20,15 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     
     # AI Providers
+    OPENCODE_API_KEY: Optional[str] = None
+    OPENCODE_MODEL: str = "gpt-5.1"
     OPENAI_API_KEY: Optional[str] = None
     ANTHROPIC_API_KEY: Optional[str] = None
+    OPENROUTER_API_KEY: Optional[str] = None
     DEFAULT_AI_PROVIDER: str = "openai"
     OPENAI_MODEL: str = "gpt-4"
     ANTHROPIC_MODEL: str = "claude-3-opus-20240229"
+    OPENROUTER_MODEL: str = "openai/gpt-4o"
     
     # File Storage
     STORAGE_TYPE: str = "local"  # local or s3

@@ -34,3 +34,16 @@ cd frontend && npm install && npm run dev
 ## Architecture
 
 See docs/architecture.md for detailed architecture documentation.
+
+```sh
+# backend
+cd /store/zjj/coding/competition/project-management-copilot/backend
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+# frontend（新开终端）
+source /usr/local/nvm/nvm.sh
+nvm use 18.17.0
+cd /store/zjj/coding/competition/project-management-copilot/frontend
+npm install
+npm run dev -- -H 0.0.0.0 -p 6888
+```

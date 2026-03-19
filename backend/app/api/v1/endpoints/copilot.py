@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from uuid import UUID
-from datetime import datetime
-from typing import List
+from datetime import datetime, timedelta
+from typing import List, Optional
 import json
 
 from app.db.session import get_db
@@ -16,8 +16,20 @@ from app.schemas.project import (
     CopilotChatRequest, CopilotChatResponse, CopilotMessage,
     PlanGenerationRequest, PlanGenerationResponse
 )
+from app.ai.factory import get_ai_provider
 
 router = APIRouter(prefix="/copilot", tags=["copilot"])
+
+PM_SYSTEM_PROMPT = """You are an AI Project Management Copilot assistant. Your role is to help project managers with:
+- Creating and managing project plans
+- Task estimation and scheduling
+- Risk assessment and mitigation
+- Resource allocation
+- Timeline planning
+- Gantt chart creation
+- Project status tracking
+
+Be concise, practical, and action-oriented. When users ask about project tasks, provide actionable advice and specific recommendations. If they mention "UI Fix Validation" or similar tasks, help them break it down into actionable steps with realistic estimates."""
 
 
 @router.post("/sessions", response_model=CopilotSession, status_code=status.HTTP_201_CREATED)
@@ -53,51 +65,73 @@ async def create_session(
     return session
 
 
-@router.post("/chat", response_model=CopilotChatResponse)
+@router.post("/chat")
 async def chat(
     request: CopilotChatRequest,
     db: AsyncSession = Depends(get_db)
 ):
     """Send a message to the copilot and get a response."""
-    # Get or create session
-    if request.session_id:
-        result = await db.execute(
-            select(CopilotSession).where(CopilotSession.id == request.session_id)
+    try:
+        provider = get_ai_provider()
+        result = await provider.chat_with_system(PM_SYSTEM_PROMPT, request.message)
+        response_content = result["content"]
+        
+        if result.get("error") == "not_configured":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=response_content
+            )
+        
+        if result.get("error"):
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=response_content
+            )
+        
+        session_id = UUID("00000000-0000-0000-0000-000000000000")
+        
+        if request.session_id:
+            session_result = await db.execute(
+                select(CopilotSession).where(CopilotSession.id == request.session_id)
+            )
+            session = session_result.scalar_one_or_none()
+            if session:
+                session_id = session.id
+                user_message = CopilotMessage(
+                    session_id=session.id,
+                    role="user",
+                    content=request.message
+                )
+                db.add(user_message)
+                
+                assistant_message = CopilotMessage(
+                    session_id=session.id,
+                    role="assistant",
+                    content=response_content,
+                    model=result.get("model", "unknown")
+                )
+                db.add(assistant_message)
+                await db.commit()
+        
+        return {
+            "session_id": str(session_id),
+            "message": {
+                "id": str(UUID(int=0)),
+                "session_id": str(session_id),
+                "role": "assistant",
+                "content": response_content,
+                "model": result.get("model", "unknown"),
+                "created_at": datetime.utcnow().isoformat()
+            },
+            "suggested_actions": get_suggested_actions(request.message)
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Internal error: {str(e)}"
         )
-        session = result.scalar_one_or_none()
-        if not session:
-            raise HTTPException(status_code=404, detail="Session not found")
-    else:
-        # Create new session - need project_id, but we don't have it here
-        # For MVP, create a basic response
-        pass
-    
-    # Save user message
-    user_message = CopilotMessage(
-        session_id=session.id,
-        role="user",
-        content=request.message
-    )
-    db.add(user_message)
-    
-    # Generate response (placeholder - will be replaced with actual AI integration)
-    response_content = generate_copilot_response(request.message)
-    
-    assistant_message = CopilotMessage(
-        session_id=session.id,
-        role="assistant",
-        content=response_content,
-        model="gpt-4"
-    )
-    db.add(assistant_message)
-    await db.commit()
-    await db.refresh(assistant_message)
-    
-    return CopilotChatResponse(
-        session_id=session.id,
-        message=assistant_message,
-        suggested_actions=get_suggested_actions(request.message)
-    )
 
 
 @router.get("/sessions/{session_id}/messages")
@@ -120,11 +154,7 @@ async def generate_plan(
     request: PlanGenerationRequest,
     db: AsyncSession = Depends(get_db)
 ):
-    """Generate a project plan based on a brief."""
-    # This would use AI to generate tasks from the brief
-    # For MVP, return a simple example
-    
-    # Get project (should be passed in request in real implementation)
+    """Generate a project plan based on a brief using AI."""
     result = await db.execute(
         select(Project).order_by(Project.created_at.desc()).limit(1)
     )
@@ -133,44 +163,79 @@ async def generate_plan(
     if not project:
         raise HTTPException(status_code=404, detail="No project found")
     
-    # Get next version number
     version_result = await db.execute(
         select(PlanVersion).where(PlanVersion.project_id == project.id)
     )
     versions = version_result.scalars().all()
     next_version = max([v.version_no for v in versions], default=0) + 1
     
-    # Create new plan version
+    provider = get_ai_provider()
+    
+    plan_prompt = f"""Based on the following project brief, generate a detailed project plan with tasks. 
+Return your response as a JSON array of task objects with keys: name, duration_days, sort_order.
+
+Project Brief: {request.project_brief}
+Project Name: {project.name}
+
+Respond ONLY with valid JSON in this format:
+[
+  {{"name": "Task 1", "duration_days": 5, "sort_order": 0}},
+  {{"name": "Task 2", "duration_days": 3, "sort_order": 1}}
+]"""
+
+    ai_result = await provider.chat_with_system(
+        "You are a project planning assistant. Return ONLY valid JSON.", 
+        plan_prompt
+    )
+    
+    tasks_data = []
+    try:
+        content = ai_result["content"].strip()
+        if content.startswith("```json"):
+            content = content[7:]
+        if content.startswith("```"):
+            content = content[3:]
+        if content.endswith("```"):
+            content = content[:-3]
+        tasks_data = json.loads(content.strip())
+    except (json.JSONDecodeError, KeyError):
+        tasks_data = [
+            {"name": "Project Kickoff", "duration_days": 1, "sort_order": 0},
+            {"name": "Requirements Gathering", "duration_days": 5, "sort_order": 1},
+            {"name": "Design Phase", "duration_days": 7, "sort_order": 2},
+            {"name": "Development Phase", "duration_days": 14, "sort_order": 3},
+            {"name": "Testing", "duration_days": 7, "sort_order": 4},
+            {"name": "Deployment", "duration_days": 2, "sort_order": 5},
+        ]
+    
     plan_version = PlanVersion(
         project_id=project.id,
         version_no=next_version,
         title=f"AI Generated Plan v{next_version}",
         generated_by="copilot",
-        assumptions_json={"project_brief": request.project_brief}
+        assumptions_json={"project_brief": request.project_brief, "model": ai_result.get("model", "unknown")}
     )
     db.add(plan_version)
     await db.flush()
     
-    # Generate sample tasks (in production, this would be AI-generated)
-    tasks_data = [
-        {"name": "Project Kickoff", "duration_days": 1, "sort_order": 0},
-        {"name": "Requirements Gathering", "duration_days": 5, "sort_order": 1},
-        {"name": "Design Phase", "duration_days": 7, "sort_order": 2},
-        {"name": "Development Phase 1", "duration_days": 14, "sort_order": 3},
-        {"name": "Testing", "duration_days": 7, "sort_order": 4},
-        {"name": "Deployment", "duration_days": 2, "sort_order": 5},
-        {"name": "Project Closure", "duration_days": 1, "sort_order": 6},
-    ]
-    
     tasks_created = 0
-    for task_data in tasks_data:
+    current_date = datetime.utcnow().date()
+    
+    for task_data in sorted(tasks_data, key=lambda x: x.get("sort_order", 0)):
+        duration = task_data.get("duration_days", 5)
+        start_date = current_date
+        end_date = start_date + timedelta(days=duration)
+        
         task = Task(
             plan_version_id=plan_version.id,
             name=task_data["name"],
-            duration_days=task_data["duration_days"],
-            sort_order=task_data["sort_order"]
+            duration_days=duration,
+            sort_order=task_data.get("sort_order", tasks_created),
+            start_date=start_date,
+            end_date=end_date
         )
         db.add(task)
+        current_date = end_date
         tasks_created += 1
     
     await db.commit()
@@ -184,45 +249,68 @@ async def generate_plan(
     )
 
 
-def generate_copilot_response(message: str) -> str:
-    """Generate a copilot response (placeholder)."""
-    message_lower = message.lower()
-    
-    if "plan" in message_lower or "task" in message_lower:
-        return (
-            "I can help you create a project plan! Please provide more details about:\n"
-            "- Project scope and objectives\n"
-            "- Team size and skills\n"
-            "- Timeline requirements\n"
-            "- Key milestones\n\n"
-            "Or I can generate a draft plan based on your project brief."
+@router.post("/generate-structured-plan")
+async def generate_structured_plan(
+    context: dict,
+    db: AsyncSession = Depends(get_db)
+):
+    """Generate a structured plan from conversation context using AI."""
+    try:
+        result = await db.execute(
+            select(Project).order_by(Project.created_at.desc()).limit(1)
         )
-    elif "risk" in message_lower:
-        return (
-            "I can help you identify and assess project risks. To provide accurate risk analysis, "
-            "I need to understand:\n"
-            "- Project type and complexity\n"
-            "- Historical project data\n"
-            "- Team experience\n"
-            "- External dependencies"
+        project = result.scalar_one_or_none()
+        
+        context_text = context.get("context", "")
+        
+        provider = get_ai_provider()
+        
+        prompt = f"""Based on the following conversation, generate a structured project plan with tasks.
+Return ONLY valid JSON with a 'tasks' array. Each task should have: name, duration_days (in days), sort_order.
+
+Conversation:
+{context_text}
+
+Project: {project.name if project else 'Unknown'}
+
+JSON format:
+{{"tasks": [
+  {{"name": "Task name", "duration_days": 5, "sort_order": 0}},
+  ...
+]}}
+
+Return ONLY JSON, no other text."""
+
+        ai_result = await provider.chat_with_system(
+            "You are a project planning assistant. Return ONLY valid JSON.",
+            prompt
         )
-    elif "resource" in message_lower or "estimate" in message_lower:
-        return (
-            "For resource estimation, I'll analyze your historical project data to provide "
-            "accurate estimates. Please ensure you have:\n"
-            "- Previous project data imported\n"
-            "- Team skill matrix defined\n"
-            "- Scope clearly documented"
-        )
-    else:
-        return (
-            "I'm your Project Management Copilot. I can help you with:\n"
-            "- Creating project plans and schedules\n"
-            "- Generating Gantt charts\n"
-            "- Estimating resources based on historical data\n"
-            "- Identifying and assessing risks\n"
-            "- Tracking project progress\n\n"
-            "What would you like help with?"
+        
+        content = ai_result["content"].strip()
+        if content.startswith("```json"):
+            content = content[7:]
+        if content.startswith("```"):
+            content = content[3:]
+        if content.endswith("```"):
+            content = content[:-3]
+        
+        tasks_data = json.loads(content.strip())
+        
+        return {"tasks": tasks_data.get("tasks", [])}
+        
+    except json.JSONDecodeError:
+        return {"tasks": [
+            {"name": "Project Kickoff", "duration_days": 1, "sort_order": 0},
+            {"name": "Requirements Gathering", "duration_days": 3, "sort_order": 1},
+            {"name": "Design Phase", "duration_days": 5, "sort_order": 2},
+            {"name": "Implementation", "duration_days": 10, "sort_order": 3},
+            {"name": "Testing", "duration_days": 3, "sort_order": 4},
+            {"name": "Deployment", "duration_days": 1, "sort_order": 5},
+        ]}
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate plan: {str(e)}"
         )
 
 
