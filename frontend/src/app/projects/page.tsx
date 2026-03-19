@@ -6,6 +6,14 @@ import Link from 'next/link';
 import { projectApi, Project, ProjectCreate } from '@/lib/api-client';
 import { Plus, FolderOpen, Calendar, MoreVertical } from 'lucide-react';
 
+const STATUS_LABELS: Record<string, string> = {
+  draft: '草稿',
+  active: '进行中',
+  paused: '已暂停',
+  completed: '已完成',
+  archived: '已归档',
+};
+
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +34,7 @@ export default function ProjectsPage() {
       const response = await projectApi.list();
       setProjects(response.data.items);
     } catch (error) {
-      console.error('Failed to load projects:', error);
+      console.error('加载项目失败:', error);
     } finally {
       setLoading(false);
     }
@@ -50,15 +58,15 @@ export default function ProjectsPage() {
       setNewProject({ name: '', description: '' });
       await loadProjects();
     } catch (error) {
-      console.error('Failed to create project:', error);
+      console.error('创建项目失败:', error);
       if (axios.isAxiosError(error)) {
         const detail = typeof error.response?.data?.detail === 'string'
           ? error.response?.data?.detail
           : null;
 
-        setCreateError(detail ?? 'Create failed. Please check backend/database status.');
+        setCreateError(detail ?? '创建失败，请检查后端服务状态。');
       } else {
-        setCreateError('Create failed. Please try again.');
+        setCreateError('创建失败，请重试。');
       }
     } finally {
       setCreating(false);
@@ -84,13 +92,12 @@ export default function ProjectsPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
       <header className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Project Management Copilot</h1>
-              <p className="text-sm text-gray-500 mt-1">AI-powered project planning and management</p>
+              <h1 className="text-2xl font-bold text-gray-900">项目管理 AI 助手</h1>
+              <p className="text-sm text-gray-500 mt-1">AI 驱动的项目规划与管理</p>
             </div>
             <button
               onClick={() => {
@@ -100,13 +107,12 @@ export default function ProjectsPage() {
               className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
             >
               <Plus size={20} />
-              New Project
+              新建项目
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {loading ? (
           <div className="flex items-center justify-center h-64">
@@ -115,8 +121,8 @@ export default function ProjectsPage() {
         ) : projects.length === 0 ? (
           <div className="text-center py-16">
             <FolderOpen className="mx-auto h-12 w-12 text-gray-400" />
-            <h3 className="mt-4 text-lg font-medium text-gray-900">No projects yet</h3>
-            <p className="mt-2 text-sm text-gray-500">Get started by creating your first project</p>
+            <h3 className="mt-4 text-lg font-medium text-gray-900">暂无项目</h3>
+            <p className="mt-2 text-sm text-gray-500">点击下方按钮创建您的第一个项目</p>
             <button
               onClick={() => {
                 setCreateError(null);
@@ -125,7 +131,7 @@ export default function ProjectsPage() {
               className="mt-4 inline-flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
             >
               <Plus className="mr-2" size={20} />
-              Create Project
+              创建项目
             </button>
           </div>
         ) : (
@@ -140,7 +146,7 @@ export default function ProjectsPage() {
                   <div className="flex-1">
                     <h3 className="text-lg font-semibold text-gray-900">{project.name}</h3>
                     <p className="text-sm text-gray-500 mt-1 line-clamp-2">
-                      {project.description || 'No description'}
+                      {project.description || '暂无描述'}
                     </p>
                   </div>
                   <button className="text-gray-400 hover:text-gray-600">
@@ -150,7 +156,7 @@ export default function ProjectsPage() {
                 
                 <div className="mt-4 flex items-center gap-4">
                   <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(project.status)}`}>
-                    {project.status}
+                    {STATUS_LABELS[project.status] || project.status}
                   </span>
                   {project.baseline_start && (
                     <div className="flex items-center text-xs text-gray-500">
@@ -165,34 +171,33 @@ export default function ProjectsPage() {
         )}
       </main>
 
-      {/* Create Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Create New Project</h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">创建新项目</h2>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Project Name
+                  项目名称
                 </label>
                 <input
                   type="text"
                   value={newProject.name}
                   onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="Enter project name"
+                  placeholder="输入项目名称"
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description
+                  项目描述
                 </label>
                 <textarea
                   value={newProject.description}
                   onChange={(e) => setNewProject({ ...newProject, description: e.target.value })}
                   rows={3}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="Enter project description"
+                  placeholder="输入项目描述"
                 />
               </div>
               {createError && (
@@ -209,14 +214,14 @@ export default function ProjectsPage() {
                 }}
                 className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
               >
-                Cancel
+                取消
               </button>
               <button
                 onClick={handleCreateProject}
                 disabled={!newProject.name.trim() || creating}
                 className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
               >
-                {creating ? 'Creating...' : 'Create'}
+                {creating ? '创建中...' : '创建'}
               </button>
             </div>
           </div>

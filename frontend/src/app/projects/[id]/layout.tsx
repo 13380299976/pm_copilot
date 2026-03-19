@@ -6,14 +6,11 @@ import { useParams, usePathname } from 'next/navigation';
 import { ProjectSidebar } from '@/components/project/ProjectSidebar';
 import { CopilotV2 } from '@/components/project/CopilotV2';
 import { projectApi, planVersionApi, taskApi, Project, PlanVersion } from '@/lib/api-client';
-import { useI18n } from '@/lib/i18n';
 import {
   ArrowLeft,
   CheckCircle,
   Play,
   AlertTriangle,
-  Sparkles,
-  GripVertical,
 } from 'lucide-react';
 
 interface OverviewStats {
@@ -32,7 +29,6 @@ export default function ProjectLayout({
   const params = useParams();
   const pathname = usePathname();
   const projectId = params.id as string;
-  const { language, setLanguage, t } = useI18n();
   
   const [project, setProject] = useState<Project | null>(null);
   const [planVersions, setPlanVersions] = useState<PlanVersion[]>([]);
@@ -105,8 +101,37 @@ export default function ProjectLayout({
     }
   };
 
+  const getStatusLabel = (status: string) => {
+    const labels: Record<string, string> = {
+      draft: '草稿',
+      active: '进行中',
+      paused: '已暂停',
+      completed: '已完成',
+      archived: '已归档',
+      published: '已发布',
+      superseded: '已替代',
+    };
+    return labels[status] || status;
+  };
+
   const handlePlanGenerated = () => {
     loadProjectData();
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'active':
+      case 'published':
+        return 'bg-green-100 text-green-800';
+      case 'draft':
+        return 'bg-gray-100 text-gray-800';
+      case 'paused':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'completed':
+        return 'bg-blue-100 text-blue-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
   };
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -139,22 +164,6 @@ export default function ProjectLayout({
       document.removeEventListener('mouseup', handleMouseUp);
     };
   }, [isResizing, copilotWidth]);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active':
-      case 'published':
-        return 'bg-green-100 text-green-800';
-      case 'draft':
-        return 'bg-gray-100 text-gray-800';
-      case 'paused':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'completed':
-        return 'bg-blue-100 text-blue-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
 
   if (loading) {
     return (
@@ -190,7 +199,7 @@ export default function ProjectLayout({
                 <h1 className="text-xl font-bold text-gray-900">{project.name}</h1>
                 <div className="flex items-center gap-3 mt-1">
                   <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${getStatusColor(project.status)}`}>
-                    {t(`status.${project.status}`)}
+                    {getStatusLabel(project.status)}
                   </span>
                   {project.baseline_start && (
                     <span className="text-sm text-gray-500">
@@ -202,26 +211,19 @@ export default function ProjectLayout({
             </div>
             
             <div className="flex items-center gap-4">
-              <button
-                onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
-                className="flex items-center gap-1 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors"
-              >
-                {language === 'zh' ? '🇺🇸 EN' : '🇨🇳 中文'}
-              </button>
-              
               <div className="flex items-center gap-6 text-sm">
                 <div className="flex items-center gap-2">
                   <CheckCircle size={16} className="text-green-500" />
-                  <span className="text-gray-600">{stats.completedTasks} {t('header.completed')}</span>
+                  <span className="text-gray-600">{stats.completedTasks} 已完成</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Play size={16} className="text-blue-500" />
-                  <span className="text-gray-600">{stats.inProgressTasks} {t('header.inProgress')}</span>
+                  <span className="text-gray-600">{stats.inProgressTasks} 进行中</span>
                 </div>
                 {stats.blockedTasks > 0 && (
                   <div className="flex items-center gap-2">
                     <AlertTriangle size={16} className="text-red-500" />
-                    <span className="text-gray-600">{stats.blockedTasks} {t('header.blocked')}</span>
+                    <span className="text-gray-600">{stats.blockedTasks} 已阻塞</span>
                   </div>
                 )}
               </div>

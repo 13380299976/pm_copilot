@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { copilotApi, projectApi, planVersionApi, Project, PlanVersion } from '@/lib/api-client';
-import { useI18n } from '@/lib/i18n';
 import {
   Send,
   Sparkles,
@@ -21,12 +20,12 @@ type CopilotContext = 'overview' | 'plan' | 'gantt' | 'resource' | 'risk' | 'pro
 type ActionType = 'chat' | 'generate_plan' | 'estimate_resource' | 'analyze_risk' | 'update_progress';
 
 const contextNavLabelKey: Record<CopilotContext, string> = {
-  overview: 'nav.overview',
-  plan: 'nav.plans',
-  gantt: 'nav.gantt',
-  resource: 'nav.resources',
-  risk: 'nav.risks',
-  progress: 'nav.progress',
+  overview: '概览',
+  plan: '计划',
+  gantt: '甘特图',
+  resource: '资源',
+  risk: '风险',
+  progress: '进度',
 };
 
 interface ChatMessage {
@@ -152,7 +151,6 @@ function parseMarkdownToElements(text: string): React.ReactNode[] {
 }
 
 export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenerated }: CopilotV2Props) {
-  const { t } = useI18n();
   
   const [project, setProject] = useState<Project | null>(null);
   const [planVersions, setPlanVersions] = useState<PlanVersion[]>([]);
@@ -384,7 +382,7 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
       const successMsg: ChatMessage = {
         id: Date.now().toString(),
         role: 'assistant',
-        content: `${t('copilot.saved')} ${response.data.tasks_created} ${t('copilot.tasks')}。\n\n${t('copilot.viewPlans')}`,
+          content: `计划保存成功！已创建 ${response.data.tasks_created} 个任务。\n\n您可以在计划页或甘特图页查看。`,
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, successMsg]);
@@ -412,10 +410,10 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
   };
 
   const quickActions = [
-    { label: t('copilot.generatePlan'), context: 'plan' as CopilotContext, icon: <Calendar size={16} /> },
-    { label: t('copilot.estimateResource'), context: 'resource' as CopilotContext, icon: <Users size={16} /> },
-    { label: t('copilot.analyzeRisk'), context: 'risk' as CopilotContext, icon: <AlertTriangle size={16} /> },
-    { label: t('copilot.updateProgress'), context: 'progress' as CopilotContext, icon: <TrendingUp size={16} /> },
+    { label: '生成项目计划', context: 'plan' as CopilotContext, icon: <Calendar size={16} /> },
+    { label: '估算资源', context: 'resource' as CopilotContext, icon: <Users size={16} /> },
+    { label: '分析风险', context: 'risk' as CopilotContext, icon: <AlertTriangle size={16} /> },
+    { label: '更新进度', context: 'progress' as CopilotContext, icon: <TrendingUp size={16} /> },
   ];
 
   return (
@@ -426,14 +424,14 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
             <Sparkles className="text-primary-600" size={20} />
           </div>
           <div>
-            <h2 className="font-semibold text-gray-900">{t('nav.copilot')}</h2>
-            <p className="text-xs text-gray-500">{t(contextNavLabelKey[currentContext])}</p>
+            <h2 className="font-semibold text-gray-900">AI 助手</h2>
+            <p className="text-xs text-gray-500">{contextNavLabelKey[currentContext]}</p>
           </div>
         </div>
         <button
           onClick={clearChat}
           className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
-          title={t('copilot.clear')}
+          title="清除"
         >
           <Trash2 size={18} />
         </button>
@@ -445,8 +443,8 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
             <div className="p-4 bg-gray-100 rounded-full mb-4">
               <Sparkles className="text-gray-400" size={32} />
             </div>
-            <h3 className="font-medium text-gray-900 mb-2">{t('copilot.howCanHelp')}</h3>
-            <p className="text-sm text-gray-500 mb-6">{t('copilot.desc')}</p>
+            <h3 className="font-medium text-gray-900 mb-2">有什么可以帮您的？</h3>
+            <p className="text-sm text-gray-500 mb-6">我可以协助项目规划、资源估算、风险分析和进度追踪。</p>
             
             <div className="grid grid-cols-2 gap-2 w-full max-w-md">
               {quickActions.map((action) => (
@@ -533,14 +531,14 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-medium text-gray-900 flex items-center gap-2">
               <Sparkles size={16} className="text-green-600" />
-              {t('copilot.planPreview')} ({planPreview.length} {t('copilot.tasks')})
+              计划预览 ({planPreview.length} 个任务)
             </h3>
             <div className="flex gap-2">
               <button
                 onClick={() => setShowPlanPreview(false)}
                 className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-200 rounded-lg"
               >
-                {t('copilot.cancel')}
+                取消
               </button>
               <button
                 onClick={handleSavePlan}
@@ -548,7 +546,7 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
                 className="px-3 py-1.5 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-1"
               >
                 {isSavingPlan ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                {t('copilot.savePlan')}
+                保存计划
               </button>
             </div>
           </div>
@@ -571,7 +569,7 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
                     className="w-14 text-sm px-2 py-1 border border-gray-200 rounded"
                     min={1}
                   />
-                  <span className="text-xs text-gray-500">{t('copilot.days')}</span>
+                  <span className="text-xs text-gray-500">天</span>
                 </div>
                 <button
                   onClick={() => removeTask(index)}
@@ -586,7 +584,7 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
               className="w-full py-2 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-500 hover:border-primary-500 hover:text-primary-600 flex items-center justify-center gap-1"
             >
               <Plus size={14} />
-              {t('copilot.addTask')}
+              添加任务
             </button>
           </div>
         </div>
@@ -599,7 +597,7 @@ export function CopilotV2({ projectId, initialContext = 'overview', onPlanGenera
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyPress}
-            placeholder={t('copilot.placeholder')}
+            placeholder="问我任何关于项目的问题..."
             className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 resize-none"
             rows={2}
           />

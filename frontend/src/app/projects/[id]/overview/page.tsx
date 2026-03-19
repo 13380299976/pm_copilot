@@ -32,7 +32,7 @@ export default function OverviewPage() {
   const { t } = useI18n();
   
   const [project, setProject] = useState<Project | null>(null);
-  const [planVersions, setPlanVersions] = useState<PlanVersion[]>([]);
+  const [latestPlan, setLatestPlan] = useState<PlanVersion | null>(null);
   const [taskSummary, setTaskSummary] = useState<TaskSummary>({
     total: 0,
     completed: 0,
@@ -54,21 +54,30 @@ export default function OverviewPage() {
       ]);
       
       setProject(projectRes.data);
-      setPlanVersions(versionsRes.data.items);
+      const versions = versionsRes.data.items;
+
+      if (versions.length === 0) {
+        setLatestPlan(null);
+        setTaskSummary({ total: 0, completed: 0, inProgress: 0, blocked: 0, todo: 0 });
+        return;
+      }
+
+      const latest = [...versions].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      )[0];
+      setLatestPlan(latest);
       
       let total = 0, completed = 0, inProgress = 0, blocked = 0, todo = 0;
-      
-      for (const version of versionsRes.data.items) {
-        try {
-          const tasksRes = await taskApi.list(version.id);
-          const tasks = tasksRes.data.items || [];
-          total += tasks.length;
-          completed += tasks.filter((t: any) => t.status === 'done').length;
-          inProgress += tasks.filter((t: any) => t.status === 'in_progress').length;
-          blocked += tasks.filter((t: any) => t.status === 'blocked').length;
-          todo += tasks.filter((t: any) => t.status === 'todo').length;
-        } catch (e) {}
-      }
+
+      try {
+        const tasksRes = await taskApi.list(latest.id);
+        const tasks = tasksRes.data.items || [];
+        total = tasks.length;
+        completed = tasks.filter((t: any) => t.status === 'done').length;
+        inProgress = tasks.filter((t: any) => t.status === 'in_progress').length;
+        blocked = tasks.filter((t: any) => t.status === 'blocked').length;
+        todo = tasks.filter((t: any) => t.status === 'todo').length;
+      } catch (e) {}
       
       setTaskSummary({ total, completed, inProgress, blocked, todo });
     } catch (error) {
@@ -193,27 +202,31 @@ export default function OverviewPage() {
         </div>
         
         <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <h3 className="font-semibold text-gray-900 mb-4">{t('overview.planVersions')}</h3>
-          {planVersions.length === 0 ? (
+          <h3 className="font-semibold text-gray-900 mb-4">{t('overview.currentPlan')}</h3>
+          {!latestPlan ? (
             <p className="text-gray-500 text-sm">{t('overview.noPlans')}</p>
           ) : (
-            <div className="space-y-3">
-              {planVersions.slice(0, 3).map((version) => (
-                <div key={version.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <div>
-                    <p className="font-medium text-gray-900">{version.title}</p>
-                    <p className="text-xs text-gray-500">{t('plans.version')} {version.version_no}</p>
-                  </div>
-                  <span className={`px-2 py-1 text-xs rounded-full ${
-                    version.status === 'published' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
-                  }`}>
-                    {t(`status.${version.status}`)}
-                  </span>
+            <div className="space-y-4">
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="font-medium text-gray-900">{latestPlan.title || t('plans.title')}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {t('overview.lastUpdated')}: {new Date(latestPlan.created_at).toLocaleDateString('zh-CN')}
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="bg-green-50 rounded-lg py-2">
+                  <p className="text-xs text-gray-500">{t('overview.completed')}</p>
+                  <p className="text-sm font-semibold text-green-700">{taskSummary.completed}</p>
                 </div>
-              ))}
-              {planVersions.length > 3 && (
-                <p className="text-sm text-gray-500 text-center">+{planVersions.length - 3}</p>
-              )}
+                <div className="bg-blue-50 rounded-lg py-2">
+                  <p className="text-xs text-gray-500">{t('overview.inProgress')}</p>
+                  <p className="text-sm font-semibold text-blue-700">{taskSummary.inProgress}</p>
+                </div>
+                <div className="bg-gray-50 rounded-lg py-2">
+                  <p className="text-xs text-gray-500">{t('overview.toDo')}</p>
+                  <p className="text-sm font-semibold text-gray-700">{taskSummary.todo}</p>
+                </div>
+              </div>
             </div>
           )}
         </div>

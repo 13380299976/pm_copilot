@@ -25,14 +25,15 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={20} />, href: '' },
-  { id: 'copilot', label: 'AI Copilot', icon: <MessageSquare size={20} />, href: '/copilot' },
-  { id: 'plans', label: 'Plans', icon: <ClipboardList size={20} />, href: '/plans' },
-  { id: 'gantt', label: 'Gantt', icon: <GanttChart size={20} />, href: '/gantt' },
-  { id: 'resources', label: 'Resources', icon: <Users size={20} />, href: '/resources' },
-  { id: 'risks', label: 'Risks', icon: <AlertTriangle size={20} />, href: '/risks' },
-  { id: 'progress', label: 'Progress', icon: <TrendingUp size={20} />, href: '/progress' },
-  { id: 'documents', label: 'Documents', icon: <FileText size={20} />, href: '/documents' },
+  { id: 'overview', label: '概览', icon: <LayoutDashboard size={20} />, href: '' },
+  { id: 'copilot', label: 'AI 助手', icon: <MessageSquare size={20} />, href: '/copilot' },
+  { id: 'plans', label: '计划', icon: <ClipboardList size={20} />, href: '/plans' },
+  { id: 'gantt', label: '甘特图', icon: <GanttChart size={20} />, href: '/gantt' },
+  { id: 'tasks', label: '任务', icon: <ClipboardList size={20} />, href: '/tasks' },
+  { id: 'resources', label: '资源', icon: <Users size={20} />, href: '/resources' },
+  { id: 'risks', label: '风险', icon: <AlertTriangle size={20} />, href: '/risks' },
+  { id: 'progress', label: '进度', icon: <TrendingUp size={20} />, href: '/progress' },
+  { id: 'documents', label: '文档', icon: <FileText size={20} />, href: '/documents' },
 ];
 
 interface ProjectSidebarProps {
@@ -55,7 +56,7 @@ export function ProjectSidebar({ projectId }: ProjectSidebarProps) {
         {!collapsed && (
           <div className="flex items-center gap-2 text-sm text-slate-400">
             <Sparkles size={16} className="text-primary-400" />
-            <span>PM Copilot</span>
+            <span>项目管理助手</span>
           </div>
         )}
       </div>
@@ -96,7 +97,7 @@ export function ProjectSidebar({ projectId }: ProjectSidebarProps) {
           className="w-full flex items-center justify-center gap-2 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
         >
           {collapsed ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
-          {!collapsed && <span className="text-sm">Collapse</span>}
+          {!collapsed && <span className="text-sm">收起</span>}
         </button>
       </div>
     </aside>
