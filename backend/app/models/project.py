@@ -213,6 +213,8 @@ class Task(Base, TimestampMixin):
     is_milestone: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     effort_hours: Mapped[Optional[float]] = mapped_column(Numeric(8, 2), nullable=True)
+    # AI/plan related categorization
+    category: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     
     plan_version = relationship("PlanVersion", back_populates="tasks")
     parent_task = relationship("Task", remote_side=[id], back_populates="subtasks")

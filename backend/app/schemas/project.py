@@ -144,6 +144,8 @@ class TaskBase(BaseModel):
     sort_order: int = 0
     effort_hours: Optional[float] = None
     parent_task_id: Optional[UUID] = None
+    # AI-generated or manual category (Frontend/Backend/Database/etc.)
+    category: Optional[str] = Field(None, max_length=50)
 
 
 class TaskCreate(TaskBase):
@@ -299,7 +301,13 @@ class PlanGenerationResponse(BaseModel):
     tasks_created: int
     milestones_created: int
     dependencies_created: int
+    # Tracking / Gantt-like representation of the generated plan
+    tracking_table: Optional["GanttData"] = None
 
+
+class PlanDecompositionRequest(BaseModel):
+    project_id: UUID
+    description: str
 
 # Export schemas
 class GanttExportRequest(BaseModel):
